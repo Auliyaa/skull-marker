@@ -8,5 +8,6 @@
 ## IconTexture: Interface\TargetingFrame\UI-RaidTargetingIcon_8
 ## SavedVariables: SkullMarkerDB
 ## AddonCompartmentFunc: SkullMarker_OnAddonCompartmentClick
+## X-Curse-Project-ID: 1908988
 
 SkullMarker.lua
