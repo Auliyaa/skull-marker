@@ -1,0 +1,106 @@
+<h1>Skull Marker</h1>
+
+<p><strong>One click to find your kill target and put a skull on it.</strong></p>
+
+<p>Target a mob, click the skull on your minimap, and Skull Marker gives you a floating button with that mob's name under it. Click the button and it targets the nearest mob with that exact name and marks it with a skull. Click again to go to the next one with the same name.</p>
+
+<p>It's handy for focus targets, mobs you have to kill first, rares and quest mobs that are hard to click in a crowd, or anything you keep losing in a pull.</p>
+
+<hr />
+
+<h2>How to use it</h2>
+
+<ol>
+  <li><strong>Target a mob</strong> and <strong>left-click the skull on your minimap</strong>. A floating button appears with that name under it.</li>
+  <li><strong>Left-click the floating button</strong> to target that mob and put a skull on it.</li>
+  <li><strong>Click again</strong> to go to the next mob with the same name.</li>
+</ol>
+
+<p>That's it. The button stays until you clear it, even after you log out.</p>
+
+<h2>Controls</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Floating button</th>
+      <th>Minimap button</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Left-click</strong></td>
+      <td>Target + skull (click again for the next one)</td>
+      <td>Create the button from your target</td>
+    </tr>
+    <tr>
+      <td><strong>Right-click</strong></td>
+      <td>—</td>
+      <td>Clear the floating button</td>
+    </tr>
+    <tr>
+      <td><strong>Drag</strong></td>
+      <td>Right-drag to move it anywhere</td>
+      <td>Left-drag to move it around the minimap</td>
+    </tr>
+    <tr>
+      <td><strong>Red X</strong></td>
+      <td>Clear the button</td>
+      <td>—</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>You can also use Skull Marker from the <strong>addon compartment</strong> (the addon list next to the minimap): left-click sets the button from your target and right-click clears it.</p>
+
+<h2>Slash commands</h2>
+
+<p><code>/skm</code> or <code>/skullmarker</code></p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Command</th>
+      <th>What it does</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>/skm</code></td>
+      <td>Create the button from your current target</td>
+    </tr>
+    <tr>
+      <td><code>/skm clear</code></td>
+      <td>Clear the floating button</td>
+    </tr>
+    <tr>
+      <td><code>/skm reset</code></td>
+      <td>Put both buttons back in their default place</td>
+    </tr>
+    <tr>
+      <td><code>/skm minimap</code></td>
+      <td>Show or hide the minimap button</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Good to know</h2>
+
+<ul>
+  <li><strong>Works in combat.</strong> You can click the floating button during a fight. The game doesn't let addons change secure buttons in combat, so a new name or a clear is applied as soon as combat ends.</li>
+  <li><strong>Saved between sessions.</strong> The current name and the position of both buttons are saved.</li>
+  <li><strong>Exact name match.</strong> The button only targets units with exactly that name, so it won't pick up similarly named mobs.</li>
+  <li><strong>Raid marking rules still apply.</strong> In a raid you need to be leader or assistant to place marks.</li>
+  <li><strong>Lightweight.</strong> One small file, no libraries, no setup.</li>
+</ul>
+
+<h2>Prefer another marker?</h2>
+
+<p>The skull is the default. To use a different marker, open <code>SkullMarker.lua</code> and change <code>MARK_INDEX</code> at the top:</p>
+
+<p>8 skull · 7 cross · 6 square · 5 moon · 4 triangle · 3 diamond · 2 circle · 1 star</p>
+
+<hr />
+
+<p>Found a bug or have an idea? Leave a comment, feedback is welcome!</p>

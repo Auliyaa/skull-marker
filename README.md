@@ -73,6 +73,12 @@ git tag -a 1.0.1 -m "1.0.1"
 git push origin 1.0.1
 ```
 
+### CurseForge description
+
+The project page text is kept in `docs/curseforge-description.html`. The packager doesn't
+update it, so after you change it, paste it into the CurseForge editor by hand: open the
+description editor, switch to **Source** mode, replace everything and save.
+
 ## License
 
 MIT. Warcraft belongs to Blizzard Entertainment. This is a fan project, not
