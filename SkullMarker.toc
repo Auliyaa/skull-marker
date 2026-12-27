@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: Skull Marker
+## Notes: Minimap button that turns your target's name into a movable "target + skull" button.
+## Notes-frFR: Un bouton de minicarte qui transforme le nom de votre cible en bouton déplaçable « cibler + crâne ».
+## Author: Skull Marker
+## Version: @project-version@
+## Category: Combat
+## IconTexture: Interface\TargetingFrame\UI-RaidTargetingIcon_8
+## SavedVariables: SkullMarkerDB
+## AddonCompartmentFunc: SkullMarker_OnAddonCompartmentClick
+
+SkullMarker.lua
