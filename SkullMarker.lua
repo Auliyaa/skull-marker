@@ -9,6 +9,7 @@
   Floating button:
     Left-click   : target the nearest unit with that exact name and put a skull on it
                    (click again to cycle to the next one with the same name)
+                   Out of combat, mobs that aren't fighting yet are preferred.
     Right-drag   : move the button anywhere on screen
     Red X        : clear the button
 
@@ -58,6 +59,62 @@ local function RestoreMarkButtonPosition()
         markButton:SetPoint(p[1], UIParent, p[2], p[3], p[4])
     else
         markButton:SetPoint("CENTER", UIParent, "CENTER", 0, 150)
+    end
+end
+
+-- freshUnit: optional nameplate unit to target instead of the nearest mob. The
+-- /targetexact line stays first, as a fallback if that nameplate is gone.
+local function BuildMacro(name, freshUnit)
+    local macro = "/targetexact " .. name .. "\n"
+    if freshUnit then
+        macro = macro .. "/target [@" .. freshUnit .. ",exists,nodead]\n"
+    end
+    return macro .. "/tm [exists,nodead] " .. MARK_INDEX
+end
+
+-- The game always hides other units' health from addons (UnitHealth returns a secret
+-- value), so "not in combat" stands in for "at full life".
+-- Returns a nameplate unit only if some mobs with that name are fighting and others
+-- aren't. Otherwise /targetexact alone is better: it picks the nearest one.
+local MAX_NAMEPLATES = 40
+
+local function FindFreshUnit(name)
+    local first, afterTarget, targetSeen, anyFighting
+    for i = 1, MAX_NAMEPLATES do
+        local unit = "nameplate" .. i
+        if UnitExists(unit) and not UnitIsDead(unit) then
+            local unitName = UnitName(unit)
+            if not IsSecret(unitName) and unitName == name then
+                local fighting = UnitAffectingCombat(unit)
+                local isTarget = UnitIsUnit(unit, "target")
+                if IsSecret(fighting) or IsSecret(isTarget) then return nil end
+                if fighting then
+                    anyFighting = true
+                else
+                    first = first or unit
+                    if targetSeen then afterTarget = afterTarget or unit end
+                end
+                -- Clicking again moves on to the next one
+                if isTarget then targetSeen = true end
+            end
+        end
+    end
+    return anyFighting and (afterTarget or first) or nil
+end
+
+-- The macro can't be changed in combat, so it is only pointed at a nameplate for the
+-- duration of a click, and never left on one that could be stale by then.
+local function PreferFreshUnit(self, button)
+    if button ~= "LeftButton" or not self.mobName or InCombatLockdown() then return end
+    local unit = FindFreshUnit(self.mobName)
+    if unit then
+        self:SetAttribute("macrotext", BuildMacro(self.mobName, unit))
+    end
+end
+
+local function RestoreMacro(self)
+    if self.mobName and not InCombatLockdown() then
+        self:SetAttribute("macrotext", BuildMacro(self.mobName))
     end
 end
 
@@ -125,7 +182,11 @@ local function CreateMarkButton()
     end)
     close:SetScript("OnLeave", GameTooltip_Hide)
 
-    b:SetScript("PostClick", MarkAfterClick)
+    b:SetScript("PreClick", PreferFreshUnit)
+    b:SetScript("PostClick", function(self, button)
+        RestoreMacro(self)
+        MarkAfterClick(self, button)
+    end)
 
     b:SetScript("OnDragStart", function(self)
         if InCombatLockdown() then return end
@@ -159,8 +220,7 @@ local function ApplyName(name)
         return
     end
     markButton.mobName = name
-    markButton:SetAttribute("macrotext",
-        "/targetexact " .. name .. "\n/tm [exists,nodead] " .. MARK_INDEX)
+    markButton:SetAttribute("macrotext", BuildMacro(name))
     markButton.label:SetText(name)
     markButton:Show()
     db.name = name

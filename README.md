@@ -19,6 +19,11 @@ get a floating button that finds that mob again and puts a skull on it.
 
 The name and the positions are saved between sessions.
 
+**Mobs at full life first.** The game hides mobs' health from addons, so the button
+goes by who is fighting: if some mobs with that name are in combat and others aren't, it
+picks one that isn't. This needs enemy nameplates to be shown, and only works while you
+are out of combat. Otherwise it targets the nearest one.
+
 **In combat**, the floating button works, but the game doesn't let addons change it.
 A new name, or clearing the button, is applied when combat ends.
 

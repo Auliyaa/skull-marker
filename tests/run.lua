@@ -55,7 +55,8 @@ local function addonFiles()
 	return files
 end
 
--- options.db: saved variables; options.units: { { name =, dead =, mark = }, ... }
+-- options.db: saved variables; options.units: { { name =, dead =, mark =, fighting = }, ... }
+-- Units are listed nearest first; units[i] has the nameplate "nameplate<i>".
 local function newGame(options)
 	options = options or {}
 	game = { frames = {}, printed = {}, units = options.units or {}, combat = false, cursor = { 0, 0 } }
@@ -70,9 +71,15 @@ local function newGame(options)
 	issecretvalue = function() return game.secret end
 	InCombatLockdown = function() return game.combat end
 	GetCursorPosition = function() return unpack(game.cursor) end
-	UnitExists = function() return game.target ~= nil end
-	UnitName = function() return game.target and game.target.name end
-	UnitIsDead = function() return game.target.dead or false end
+	local function find(token)
+		if token == "target" then return game.target end
+		return game.units[tonumber(token:match("^nameplate(%d+)$"))]
+	end
+	UnitExists = function(token) return find(token) ~= nil end
+	UnitName = function(token) return find(token) and find(token).name end
+	UnitIsDead = function(token) return find(token).dead or false end
+	UnitAffectingCombat = function(token) return find(token).fighting or false end
+	UnitIsUnit = function(a, b) return find(a) ~= nil and find(a) == find(b) end
 	GetRaidTargetIndex = function() return game.target.mark end
 	SetRaidTarget = function(_, mark)
 		game.luaMarks = (game.luaMarks or 0) + 1
@@ -95,14 +102,22 @@ local function newGame(options)
 		game.combat = combat
 		if not combat then game.fire("PLAYER_REGEN_ENABLED") end
 	end
-	-- Left-click the floating button: run its macro, then its PostClick
+	-- Left-click the floating button: PreClick, its macro, then PostClick
 	function game.click()
-		local name, mark = SkullMarkerButton.attributes.macrotext
-			:match("^/targetexact ([^\n]+)\n/tm %[exists,nodead%] (%d)$")
+		SkullMarkerButton.scripts.PreClick(SkullMarkerButton, "LeftButton")
+		local name, rest = SkullMarkerButton.attributes.macrotext:match("^/targetexact ([^\n]+)\n(.+)$")
 		assert(name, "unexpected macro")
 		for _, unit in ipairs(game.units) do
 			if unit.name == name then game.target = unit break end
 		end
+		local plate, afterPlate = rest:match("^/target %[@(nameplate%d+),exists,nodead%]\n(.+)$")
+		if plate then
+			rest = afterPlate
+			local unit = find(plate)
+			if unit and not unit.dead then game.target = unit end
+		end
+		local mark = rest:match("^/tm %[exists,nodead%] (%d)$")
+		assert(mark, "unexpected macro")
 		if game.target and not game.target.dead then
 			mark = tonumber(mark)
 			game.target.mark = game.target.mark ~= mark and mark or nil
@@ -160,6 +175,33 @@ game.slash("set")
 game.units, game.target = {}, { name = "Hogger", mark = 8 }
 game.click()
 check(not game.luaMarks, "the backup leaves other targets alone")
+
+-- Mobs that aren't fighting are preferred
+local hurt = { name = "Timber Wolf", fighting = true }
+local corpse = { name = "Timber Wolf", dead = true }
+local other = { name = "Young Wolf" }
+local fresh1, fresh2 = { name = "Timber Wolf" }, { name = "Timber Wolf" }
+newGame({ db = { name = "Timber Wolf" }, units = { hurt, corpse, other, fresh1, fresh2 } })
+local plain = SkullMarkerButton.attributes.macrotext
+game.click()
+check(game.target == fresh1 and fresh1.mark == 8, "a mob that isn't fighting is picked and marked")
+check(hurt.mark == nil, "the one fighting isn't marked")
+check(SkullMarkerButton.attributes.macrotext == plain, "the macro is put back after the click")
+game.click()
+check(game.target == fresh2, "clicking again moves to the next one")
+game.click()
+check(game.target == fresh1, "and wraps around")
+game.setCombat(true)
+check(pcall(game.click) and game.target == hurt, "in combat, the nearest one is targeted")
+game.setCombat(false)
+game.units = { hurt }
+game.click()
+check(game.target == hurt, "a fighting mob is still targeted if there is no other")
+game.units, game.target = { fresh2, fresh1 }, nil
+SkullMarkerButton.scripts.PreClick(SkullMarkerButton, "LeftButton")
+check(SkullMarkerButton.attributes.macrotext == plain, "nobody fighting: the game picks the nearest")
+game.units, game.secret = { hurt, fresh1 }, true
+check(pcall(game.click) and game.target == hurt, "secret values: the nearest one is targeted")
 
 -- The backup stops once the game refuses it
 newGame({ units = { wolf } })
