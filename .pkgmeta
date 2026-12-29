@@ -9,3 +9,5 @@ ignore:
   - README.md
   - install.sh
   - docs
+  - skull-marker-logo-1024.png
+  - skull-marker-logo-400.png
