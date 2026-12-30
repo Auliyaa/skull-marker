@@ -64,12 +64,14 @@ end
 
 -- freshUnit: optional nameplate unit to target instead of the nearest mob. The
 -- /targetexact line stays first, as a fallback if that nameplate is gone.
+-- "!" stops /tm from removing the marker when the mob already has it. The macro has to
+-- do all the marking: SetRaidTarget is protected, so addon code can't call it.
 local function BuildMacro(name, freshUnit)
     local macro = "/targetexact " .. name .. "\n"
     if freshUnit then
         macro = macro .. "/target [@" .. freshUnit .. ",exists,nodead]\n"
     end
-    return macro .. "/tm [exists,nodead] " .. MARK_INDEX
+    return macro .. "/tm [exists,nodead] !" .. MARK_INDEX
 end
 
 -- The game always hides other units' health from addons (UnitHealth returns a secret
@@ -115,24 +117,6 @@ end
 local function RestoreMacro(self)
     if self.mobName and not InCombatLockdown() then
         self:SetAttribute("macrotext", BuildMacro(self.mobName))
-    end
-end
-
--- The secure macro does the real work (/targetexact + /tm). This is only a backup:
--- if /tm toggled the skull OFF (re-clicking a mob that already had it), put it back.
--- It switches itself off for the session if the game blocks it.
-local luaMarkDisabled = false
-
-local function MarkAfterClick(self, button)
-    if button ~= "LeftButton" or luaMarkDisabled then return end
-
-    local okCheck, needsMark = pcall(function()
-        if not UnitExists("target") or UnitIsDead("target") then return false end
-        if UnitName("target") ~= self.mobName then return false end
-        return GetRaidTargetIndex("target") ~= MARK_INDEX
-    end)
-    if okCheck and needsMark then
-        pcall(SetRaidTarget, "target", MARK_INDEX)
     end
 end
 
@@ -183,10 +167,7 @@ local function CreateMarkButton()
     close:SetScript("OnLeave", GameTooltip_Hide)
 
     b:SetScript("PreClick", PreferFreshUnit)
-    b:SetScript("PostClick", function(self, button)
-        RestoreMacro(self)
-        MarkAfterClick(self, button)
-    end)
+    b:SetScript("PostClick", RestoreMacro)
 
     b:SetScript("OnDragStart", function(self)
         if InCombatLockdown() then return end
@@ -378,14 +359,7 @@ local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
-events:RegisterEvent("ADDON_ACTION_BLOCKED")
-events:RegisterEvent("ADDON_ACTION_FORBIDDEN")
 events:SetScript("OnEvent", function(self, event, arg1)
-    if (event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN") then
-        if arg1 == ADDON_NAME then luaMarkDisabled = true end
-        return
-    end
-
     if event == "ADDON_LOADED" and arg1 == ADDON_NAME then
         SkullMarkerDB = SkullMarkerDB or {}
         db = SkullMarkerDB

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Fixed an ADDON_ACTION_FORBIDDEN error when clicking the floating button
+
 ## 1.1.0
 
 - Out of combat, the floating button prefers mobs that aren't already fighting, which are

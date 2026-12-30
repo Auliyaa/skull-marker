@@ -80,11 +80,7 @@ local function newGame(options)
 	UnitIsDead = function(token) return find(token).dead or false end
 	UnitAffectingCombat = function(token) return find(token).fighting or false end
 	UnitIsUnit = function(a, b) return find(a) ~= nil and find(a) == find(b) end
-	GetRaidTargetIndex = function() return game.target.mark end
-	SetRaidTarget = function(_, mark)
-		game.luaMarks = (game.luaMarks or 0) + 1
-		game.target.mark = mark
-	end
+	SetRaidTarget = function() error("SetRaidTarget is protected") end
 	CreateFrame = function(_, name, _, template)
 		local frame = newFrame(template == "SecureActionButtonTemplate")
 		game.frames[#game.frames + 1] = frame
@@ -116,11 +112,12 @@ local function newGame(options)
 			local unit = find(plate)
 			if unit and not unit.dead then game.target = unit end
 		end
-		local mark = rest:match("^/tm %[exists,nodead%] (%d)$")
+		local mark = rest:match("^/tm %[exists,nodead%] (!?%d)$")
 		assert(mark, "unexpected macro")
 		if game.target and not game.target.dead then
-			mark = tonumber(mark)
-			game.target.mark = game.target.mark ~= mark and mark or nil
+			local keep, index = mark:match("^(!?)(%d)$")
+			index = tonumber(index)
+			game.target.mark = (keep == "!" or game.target.mark ~= index) and index or nil
 		end
 		SkullMarkerButton.scripts.PostClick(SkullMarkerButton, "LeftButton")
 	end
@@ -152,7 +149,6 @@ check(SkullMarkerDB.name == "Timber Wolf", "name saved")
 game.target = nil
 game.click()
 check(game.target == wolf and wolf.mark == 8, "click targets the mob and marks it")
-check(not game.luaMarks, "the macro alone is enough for that")
 game.click()
 check(wolf.mark == 8, "a second click doesn't remove the skull")
 SkullMarkerMinimapButton.scripts.OnClick(SkullMarkerMinimapButton, "RightButton")
@@ -162,19 +158,13 @@ check(SkullMarkerButton.shown, "addon compartment creates it too")
 SkullMarker_OnAddonCompartmentClick(nil, "RightButton")
 check(not SkullMarkerButton.shown, "and clears it")
 
--- Units that must not be marked by the backup
+-- Dead mobs
 local dead = { name = "Timber Wolf", dead = true }
 newGame({ units = { dead } })
 game.target = dead
 game.slash("set")
 game.click()
 check(dead.mark == nil, "a dead mob isn't marked")
-newGame({ units = { wolf } })
-game.target = wolf
-game.slash("set")
-game.units, game.target = {}, { name = "Hogger", mark = 8 }
-game.click()
-check(not game.luaMarks, "the backup leaves other targets alone")
 
 -- Mobs that aren't fighting are preferred
 local hurt = { name = "Timber Wolf", fighting = true }
@@ -202,17 +192,6 @@ SkullMarkerButton.scripts.PreClick(SkullMarkerButton, "LeftButton")
 check(SkullMarkerButton.attributes.macrotext == plain, "nobody fighting: the game picks the nearest")
 game.units, game.secret = { hurt, fresh1 }, true
 check(pcall(game.click) and game.target == hurt, "secret values: the nearest one is targeted")
-
--- The backup stops once the game refuses it
-newGame({ units = { wolf } })
-game.target, wolf.mark = wolf, 8
-game.slash("set")
-game.fire("ADDON_ACTION_BLOCKED", "SomeOtherAddon")
-game.click()
-check(game.luaMarks == 1, "another addon being blocked changes nothing")
-game.fire("ADDON_ACTION_BLOCKED", "SkullMarker")
-game.click()
-check(game.luaMarks == 1, "no more attempts after being blocked")
 
 -- Names the game keeps secret
 newGame({ units = { wolf } })
