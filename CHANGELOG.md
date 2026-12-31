@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- Up to three floating buttons at once: hold Alt (diamond) or Ctrl (circle) when clicking
+  the minimap button. Each has its own mob, marker and position.
+- New commands: `/skm diamond`, `/skm circle`, `/skm clear diamond`, `/skm clear all`
+
 ## 1.2.0
 
 - New option to also ping the target when you are in a group, off by default. Find it in

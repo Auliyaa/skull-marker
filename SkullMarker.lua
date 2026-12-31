@@ -1,43 +1,61 @@
 --[[
   Skull Marker
   ------------
-  Minimap button:
+  Three floating buttons can be shown at once, one per marker:
+    skull (no modifier), diamond (Alt), circle (Ctrl). See MARKERS below.
+
+  Minimap button (hold Alt or Ctrl for the other markers):
     Left-click   : take your current target's name and create the floating button
     Right-click  : clear the floating button
     Drag         : move the minimap button around the minimap
 
-  Floating button:
-    Left-click   : target the nearest unit with that exact name and put a skull on it
+  Floating buttons:
+    Left-click   : target the nearest unit with that exact name and put the marker on it
                    (click again to cycle to the next one with the same name)
                    Out of combat, mobs that aren't fighting yet are preferred.
     Right-drag   : move the button anywhere on screen
     Red X        : clear the button
 
   Slash commands: /skm  (or /skullmarker)
-    /skm            set from current target
-    /skm clear      clear the floating button
-    /skm reset      reset button positions
-    /skm minimap    show / hide the minimap button
-    /skm options    open the options panel
+    /skm                  set the skull button from current target
+    /skm diamond          same for another marker (skull, diamond, circle)
+    /skm clear            clear the skull button
+    /skm clear diamond    clear another one, or "all"
+    /skm reset            reset button positions
+    /skm minimap          show / hide the minimap button
+    /skm options          open the options panel
 ]]
 
 local ADDON_NAME = ...
 
+-- One floating button each. To use other markers, change the "mark" numbers:
 -- 8 = skull, 7 = cross, 6 = square, 5 = moon, 4 = triangle, 3 = diamond, 2 = circle, 1 = star
-local MARK_INDEX = 8
-local MARK_TEXTURE = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_" .. MARK_INDEX
+-- modifier: key to hold when clicking the minimap button
+-- nameKey, pointKey: where the mob name and { point, relativePoint, x, y } are saved
+-- y: default height above the center of the screen
+local MARKERS = {
+    { mark = 8, frame = "SkullMarkerButton", nameKey = "name", pointKey = "point", y = 150 },
+    { mark = 3, frame = "SkullMarkerButtonAlt", modifier = "Alt",
+      nameKey = "altName", pointKey = "altPoint", y = 220 },
+    { mark = 2, frame = "SkullMarkerButtonCtrl", modifier = "Ctrl",
+      nameKey = "ctrlName", pointKey = "ctrlPoint", y = 290 },
+}
+
+local MARK_NAMES = { "star", "circle", "diamond", "triangle", "moon", "square", "cross", "skull" }
+
+local function MarkTexture(mark)
+    return "Interface\\TargetingFrame\\UI-RaidTargetingIcon_" .. mark
+end
 
 local DEFAULTS = {
     minimapAngle  = 220,
     minimapHidden = false,
     pingTarget    = false, -- also ping the target when in a group
-    point         = nil,   -- { point, relativePoint, x, y } of the floating button
-    name          = nil,   -- current mob name
 }
 
 local db
-local markButton, minimapButton
-local pendingName, pendingClear
+local minimapButton
+local markButtons = {} -- same order as MARKERS
 
 local function Print(msg)
     print("|cffff5555Skull Marker:|r " .. msg)
@@ -51,16 +69,16 @@ end
 local atan2 = math.atan2 or function(y, x) return math.atan(y, x) end
 
 ---------------------------------------------------------------------------
--- Floating "target + skull" button
+-- Floating "target + marker" buttons
 ---------------------------------------------------------------------------
 
-local function RestoreMarkButtonPosition()
-    markButton:ClearAllPoints()
-    local p = db.point
+local function RestoreMarkButtonPosition(b)
+    b:ClearAllPoints()
+    local p = db[b.info.pointKey]
     if p then
-        markButton:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+        b:SetPoint(p[1], UIParent, p[2], p[3], p[4])
     else
-        markButton:SetPoint("CENTER", UIParent, "CENTER", 0, 150)
+        b:SetPoint("CENTER", UIParent, "CENTER", 0, b.info.y)
     end
 end
 
@@ -68,12 +86,12 @@ end
 -- /targetexact line stays first, as a fallback if that nameplate is gone.
 -- "!" stops /tm from removing the marker when the mob already has it. The macro has to
 -- do all the marking: SetRaidTarget is protected, so addon code can't call it.
-local function BuildMacro(name, freshUnit)
-    local macro = "/targetexact " .. name .. "\n"
+local function BuildMacro(b, freshUnit)
+    local macro = "/targetexact " .. b.mobName .. "\n"
     if freshUnit then
         macro = macro .. "/target [@" .. freshUnit .. ",exists,nodead]\n"
     end
-    macro = macro .. "/tm [exists,nodead] !" .. MARK_INDEX
+    macro = macro .. "/tm [exists,nodead] !" .. b.info.mark
     if db.pingTarget then
         -- The macro checks for a group itself, so joining or leaving one in combat works.
         -- Some localized clients have their own word for /ping.
@@ -118,18 +136,20 @@ local function PreferFreshUnit(self, button)
     if button ~= "LeftButton" or not self.mobName or InCombatLockdown() then return end
     local unit = FindFreshUnit(self.mobName)
     if unit then
-        self:SetAttribute("macrotext", BuildMacro(self.mobName, unit))
+        self:SetAttribute("macrotext", BuildMacro(self, unit))
     end
 end
 
 local function RestoreMacro(self)
     if self.mobName and not InCombatLockdown() then
-        self:SetAttribute("macrotext", BuildMacro(self.mobName))
+        self:SetAttribute("macrotext", BuildMacro(self))
     end
 end
 
-local function CreateMarkButton()
-    local b = CreateFrame("Button", "SkullMarkerButton", UIParent, "SecureActionButtonTemplate")
+local function CreateMarkButton(info)
+    local markName = MARK_NAMES[info.mark]
+    local b = CreateFrame("Button", info.frame, UIParent, "SecureActionButtonTemplate")
+    b.info = info
     b:SetSize(40, 40)
     b:SetFrameStrata("MEDIUM")
     b:SetMovable(true)
@@ -146,7 +166,7 @@ local function CreateMarkButton()
     local icon = b:CreateTexture(nil, "ARTWORK")
     icon:SetPoint("TOPLEFT", 4, -4)
     icon:SetPoint("BOTTOMRIGHT", -4, 4)
-    icon:SetTexture(MARK_TEXTURE)
+    icon:SetTexture(MarkTexture(info.mark))
     b.icon = icon
 
     b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
@@ -166,10 +186,10 @@ local function CreateMarkButton()
     close:SetNormalTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Up")
     close:SetPushedTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Down")
     close:SetHighlightTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Highlight", "ADD")
-    close:SetScript("OnClick", function() SkullMarker_Clear() end)
+    close:SetScript("OnClick", function() SkullMarker_Clear(b) end)
     close:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Clear Skull Marker button")
+        GameTooltip:SetText("Clear the " .. markName .. " button")
         GameTooltip:Show()
     end)
     close:SetScript("OnLeave", GameTooltip_Hide)
@@ -184,51 +204,67 @@ local function CreateMarkButton()
     b:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
         local point, _, relPoint, x, y = self:GetPoint()
-        db.point = { point, relPoint, x, y }
+        db[info.pointKey] = { point, relPoint, x, y }
     end)
 
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText("Skull Marker")
         GameTooltip:AddLine(self.mobName or "?", 1, 1, 1)
-        GameTooltip:AddLine("Left-click: target + skull (click again to cycle)", 0.8, 0.8, 0.8)
+        GameTooltip:AddLine("Left-click: target + " .. markName .. " (click again to cycle)", 0.8, 0.8, 0.8)
         GameTooltip:AddLine("Right-drag: move", 0.8, 0.8, 0.8)
         GameTooltip:AddLine("Red X: clear", 0.8, 0.8, 0.8)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", GameTooltip_Hide)
 
-    markButton = b
-    RestoreMarkButtonPosition()
+    RestoreMarkButtonPosition(b)
+    return b
 end
 
-local function ApplyName(name)
+-- The button for the modifier key held right now
+local function HeldButton()
+    local modifier = IsAltKeyDown() and "Alt" or IsControlKeyDown() and "Ctrl" or nil
+    for _, b in ipairs(markButtons) do
+        if b.info.modifier == modifier then return b end
+    end
+end
+
+-- The button for a marker name ("diamond"), or nil
+local function ButtonForMarkName(name)
+    for _, b in ipairs(markButtons) do
+        if MARK_NAMES[b.info.mark] == name then return b end
+    end
+end
+
+-- b.pending: what to do when combat ends. A name to apply, false to clear, nil for nothing.
+local function ApplyName(b, name)
     if InCombatLockdown() then
-        pendingName, pendingClear = name, nil
-        Print("In combat — the button will update when combat ends.")
+        b.pending = name
+        Print("In combat — the " .. MARK_NAMES[b.info.mark] .. " button will update when combat ends.")
         return
     end
-    markButton.mobName = name
-    markButton:SetAttribute("macrotext", BuildMacro(name))
-    markButton.label:SetText(name)
-    markButton:Show()
-    db.name = name
+    b.mobName = name
+    b:SetAttribute("macrotext", BuildMacro(b))
+    b.label:SetText(name)
+    b:Show()
+    db[b.info.nameKey] = name
 end
 
-function SkullMarker_Clear()
+function SkullMarker_Clear(b)
     if InCombatLockdown() then
-        pendingClear, pendingName = true, nil
-        Print("In combat — the button will be cleared when combat ends.")
+        b.pending = false
+        Print("In combat — the " .. MARK_NAMES[b.info.mark] .. " button will be cleared when combat ends.")
         return
     end
-    markButton:Hide()
-    markButton:SetAttribute("macrotext", nil)
-    markButton.mobName = nil
-    markButton.label:SetText("")
-    db.name = nil
+    b:Hide()
+    b:SetAttribute("macrotext", nil)
+    b.mobName = nil
+    b.label:SetText("")
+    db[b.info.nameKey] = nil
 end
 
-function SkullMarker_SetFromTarget()
+function SkullMarker_SetFromTarget(b)
     if not UnitExists("target") then
         Print("Target something first.")
         return
@@ -238,9 +274,11 @@ function SkullMarker_SetFromTarget()
         Print("Can't read that target's name right now — try again out of combat.")
         return
     end
-    ApplyName(name)
+    ApplyName(b, name)
     if not InCombatLockdown() then
-        Print("Button set to |cffffffff" .. name .. "|r. Left-click it to target + skull.")
+        local markName = MARK_NAMES[b.info.mark]
+        Print("The " .. markName .. " button is set to |cffffffff" .. name
+            .. "|r. Left-click it to target + " .. markName .. ".")
     end
 end
 
@@ -270,7 +308,7 @@ local function CreateMinimapButton()
     bg:SetPoint("CENTER")
 
     local icon = b:CreateTexture(nil, "ARTWORK")
-    icon:SetTexture(MARK_TEXTURE)
+    icon:SetTexture(MarkTexture(MARKERS[1].mark))
     icon:SetSize(18, 18)
     icon:SetPoint("CENTER")
 
@@ -281,9 +319,9 @@ local function CreateMinimapButton()
 
     b:SetScript("OnClick", function(_, button)
         if button == "RightButton" then
-            SkullMarker_Clear()
+            SkullMarker_Clear(HeldButton())
         else
-            SkullMarker_SetFromTarget()
+            SkullMarker_SetFromTarget(HeldButton())
         end
     end)
 
@@ -304,11 +342,20 @@ local function CreateMinimapButton()
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:SetText("Skull Marker")
-        if db.name then
-            GameTooltip:AddLine("Current: " .. db.name, 1, 1, 1)
+        for _, info in ipairs(MARKERS) do
+            local name = db[info.nameKey]
+            if name then
+                GameTooltip:AddLine("Current " .. MARK_NAMES[info.mark] .. ": " .. name, 1, 1, 1)
+            end
         end
         GameTooltip:AddLine("Left-click: create button from target", 0.8, 0.8, 0.8)
         GameTooltip:AddLine("Right-click: clear button", 0.8, 0.8, 0.8)
+        for _, info in ipairs(MARKERS) do
+            if info.modifier then
+                GameTooltip:AddLine("Hold " .. info.modifier .. ": same for the "
+                    .. MARK_NAMES[info.mark] .. " button", 0.8, 0.8, 0.8)
+            end
+        end
         GameTooltip:AddLine("Drag: move this icon", 0.8, 0.8, 0.8)
         GameTooltip:Show()
     end)
@@ -322,9 +369,9 @@ end
 -- Addon compartment (the addon list button next to the minimap)
 function SkullMarker_OnAddonCompartmentClick(_, mouseButton)
     if mouseButton == "RightButton" then
-        SkullMarker_Clear()
+        SkullMarker_Clear(HeldButton())
     else
-        SkullMarker_SetFromTarget()
+        SkullMarker_SetFromTarget(HeldButton())
     end
 end
 
@@ -340,9 +387,11 @@ local function CreateOptions()
     local ping = Settings.RegisterAddOnSetting(optionsCategory, ADDON_NAME .. "_pingTarget", "pingTarget",
         db, type(DEFAULTS.pingTarget), "Ping the target when in a group", DEFAULTS.pingTarget)
     -- In combat, the macro is updated by PLAYER_REGEN_ENABLED instead
-    ping:SetValueChangedCallback(function() RestoreMacro(markButton) end)
+    ping:SetValueChangedCallback(function()
+        for _, b in ipairs(markButtons) do RestoreMacro(b) end
+    end)
     Settings.CreateCheckbox(optionsCategory, ping,
-        "The floating button also pings the mob for your party or raid. Changes made in combat apply when it ends.")
+        "The floating buttons also ping the mob for your party or raid. Changes made in combat apply when it ends.")
 
     Settings.RegisterAddOnCategory(optionsCategory)
 end
@@ -356,17 +405,25 @@ SLASH_SKULLMARKER2 = "/skullmarker"
 SlashCmdList["SKULLMARKER"] = function(msg)
     msg = strlower(strtrim(msg or ""))
     if msg == "" or msg == "set" then
-        SkullMarker_SetFromTarget()
+        SkullMarker_SetFromTarget(markButtons[1])
+    elseif ButtonForMarkName(msg) then
+        SkullMarker_SetFromTarget(ButtonForMarkName(msg))
     elseif msg == "clear" then
-        SkullMarker_Clear()
+        SkullMarker_Clear(markButtons[1])
+    elseif msg == "clear all" then
+        for _, b in ipairs(markButtons) do SkullMarker_Clear(b) end
+    elseif ButtonForMarkName(msg:match("^clear%s+(%a+)$")) then
+        SkullMarker_Clear(ButtonForMarkName(msg:match("^clear%s+(%a+)$")))
     elseif msg == "reset" then
         if InCombatLockdown() then
             Print("Can't move buttons in combat.")
             return
         end
-        db.point = nil
+        for _, b in ipairs(markButtons) do
+            db[b.info.pointKey] = nil
+            RestoreMarkButtonPosition(b)
+        end
         db.minimapAngle = DEFAULTS.minimapAngle
-        RestoreMarkButtonPosition()
         UpdateMinimapButtonPosition()
         Print("Positions reset.")
     elseif msg == "minimap" then
@@ -380,7 +437,11 @@ SlashCmdList["SKULLMARKER"] = function(msg)
         end
         Settings.OpenToCategory(optionsCategory:GetID())
     else
+        local names = {}
+        for i, info in ipairs(MARKERS) do names[i] = MARK_NAMES[info.mark] end
+        names = table.concat(names, ", ")
         Print("/skm (set from target), /skm clear, /skm reset, /skm minimap, /skm options")
+        Print("For one marker: /skm <marker>, /skm clear <marker>, with " .. names .. ". Also /skm clear all.")
     end
 end
 
@@ -402,21 +463,25 @@ events:SetScript("OnEvent", function(self, event, arg1)
         self:UnregisterEvent("ADDON_LOADED")
 
     elseif event == "PLAYER_LOGIN" then
-        CreateMarkButton()
+        for i, info in ipairs(MARKERS) do markButtons[i] = CreateMarkButton(info) end
         CreateMinimapButton()
         CreateOptions()
-        if db.name then ApplyName(db.name) end
+        for _, b in ipairs(markButtons) do
+            local name = db[b.info.nameKey]
+            if name then ApplyName(b, name) end
+        end
 
     elseif event == "PLAYER_REGEN_ENABLED" then
-        if pendingClear then
-            pendingClear = nil
-            SkullMarker_Clear()
-        elseif pendingName then
-            local name = pendingName
-            pendingName = nil
-            ApplyName(name)
-        elseif markButton then
-            RestoreMacro(markButton) -- an option may have changed in combat
+        for _, b in ipairs(markButtons) do
+            local pending = b.pending
+            b.pending = nil
+            if pending then
+                ApplyName(b, pending)
+            elseif pending == false then
+                SkullMarker_Clear(b)
+            else
+                RestoreMacro(b) -- an option may have changed in combat
+            end
         end
     end
 end)

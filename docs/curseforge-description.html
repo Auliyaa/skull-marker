@@ -16,7 +16,9 @@
   <li><strong>Click again</strong> to go to the next mob with the same name.</li>
 </ol>
 
-<p>That's it. The button stays until you clear it, even after you log out.</p>
+<p><strong>Up to three buttons at once:</strong> hold <strong>Alt</strong> (diamond) or <strong>Ctrl</strong> (circle) when you click the minimap button to get another button with its own mob, marker and position.</p>
+
+<p>That's it. Your buttons stay until you clear them, even after you log out.</p>
 
 <h2>Controls</h2>
 
@@ -31,7 +33,7 @@
   <tbody>
     <tr>
       <td><strong>Left-click</strong></td>
-      <td>Target + skull (click again for the next one)</td>
+      <td>Target + marker (click again for the next one)</td>
       <td>Create the button from your target</td>
     </tr>
     <tr>
@@ -52,7 +54,7 @@
   </tbody>
 </table>
 
-<p>You can also use Skull Marker from the <strong>addon compartment</strong> (the addon list next to the minimap): left-click sets the button from your target and right-click clears it.</p>
+<p>You can also use Skull Marker from the <strong>addon compartment</strong> (the addon list next to the minimap): left-click sets the button from your target and right-click clears it. Alt and Ctrl work there too.</p>
 
 <h2>Slash commands</h2>
 
@@ -68,15 +70,23 @@
   <tbody>
     <tr>
       <td><code>/skm</code></td>
-      <td>Create the button from your current target</td>
+      <td>Create the skull button from your current target</td>
+    </tr>
+    <tr>
+      <td><code>/skm diamond</code>, <code>/skm circle</code></td>
+      <td>Same for another marker</td>
     </tr>
     <tr>
       <td><code>/skm clear</code></td>
-      <td>Clear the floating button</td>
+      <td>Clear the skull button</td>
+    </tr>
+    <tr>
+      <td><code>/skm clear diamond</code>, <code>circle</code> or <code>all</code></td>
+      <td>Clear another button, or all of them</td>
     </tr>
     <tr>
       <td><code>/skm reset</code></td>
-      <td>Put both buttons back in their default place</td>
+      <td>Put all the buttons back in their default place</td>
     </tr>
     <tr>
       <td><code>/skm minimap</code></td>
@@ -95,15 +105,15 @@
   <li><strong>Works in combat.</strong> You can click the floating button during a fight. The game doesn't let addons change secure buttons in combat, so a new name or a clear is applied as soon as combat ends.</li>
   <li><strong>Prefers fresh mobs.</strong> Out of combat, with enemy nameplates shown, the button picks mobs that aren't already fighting, which are normally at full life. The game hides mobs' exact health from addons.</li>
   <li><strong>Can ping for your group.</strong> Turn on "Ping the target when in a group" in Options &gt; AddOns &gt; Skull Marker, and the button also pings the mob for your party or raid. Off by default.</li>
-  <li><strong>Saved between sessions.</strong> The current name and the position of both buttons are saved.</li>
+  <li><strong>Saved between sessions.</strong> The names and the positions of all the buttons are saved.</li>
   <li><strong>Exact name match.</strong> The button only targets units with exactly that name, so it won't pick up similarly named mobs.</li>
   <li><strong>Raid marking rules still apply.</strong> In a raid you need to be leader or assistant to place marks.</li>
   <li><strong>Lightweight.</strong> One small file, no libraries, no setup.</li>
 </ul>
 
-<h2>Prefer another marker?</h2>
+<h2>Prefer other markers?</h2>
 
-<p>The skull is the default. To use a different marker, open <code>SkullMarker.lua</code> and change <code>MARK_INDEX</code> at the top:</p>
+<p>Skull, diamond and circle are the defaults. To use different ones, open <code>SkullMarker.lua</code> and change the <code>mark</code> numbers in <code>MARKERS</code> at the top:</p>
 
 <p>8 skull · 7 cross · 6 square · 5 moon · 4 triangle · 3 diamond · 2 circle · 1 star</p>
 

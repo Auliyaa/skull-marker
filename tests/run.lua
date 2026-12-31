@@ -41,7 +41,9 @@ local function newFrame(secure)
 	function methods:CreateTexture() return newFrame() end
 	function methods:CreateFontString() return newFrame() end
 	return setmetatable(frame, { __index = function(_, key)
-		return methods[key] or function() end
+		if methods[key] then return methods[key] end
+		-- Methods the tests don't care about. Unset fields are nil, as in the game.
+		if key:find("^%u") then return function() end end
 	end })
 end
 
@@ -69,6 +71,8 @@ local function newGame(options)
 	strtrim = function(text) return text:match("^%s*(.-)%s*$") end
 	print = function(text) game.printed[#game.printed + 1] = text end
 	issecretvalue = function() return game.secret end
+	IsAltKeyDown = function() return game.alt or false end
+	IsControlKeyDown = function() return game.ctrl or false end
 	InCombatLockdown = function() return game.combat end
 	GetCursorPosition = function() return unpack(game.cursor) end
 	local function find(token)
@@ -115,10 +119,11 @@ local function newGame(options)
 		game.combat = combat
 		if not combat then game.fire("PLAYER_REGEN_ENABLED") end
 	end
-	-- Left-click the floating button: PreClick, its macro, then PostClick
-	function game.click()
-		SkullMarkerButton.scripts.PreClick(SkullMarkerButton, "LeftButton")
-		local name, rest = SkullMarkerButton.attributes.macrotext:match("^/targetexact ([^\n]+)\n(.+)$")
+	-- Left-click a floating button (the skull by default): PreClick, its macro, then PostClick
+	function game.click(button)
+		button = button or SkullMarkerButton
+		button.scripts.PreClick(button, "LeftButton")
+		local name, rest = button.attributes.macrotext:match("^/targetexact ([^\n]+)\n(.+)$")
 		assert(name, "unexpected macro")
 		for _, unit in ipairs(game.units) do
 			if unit.name == name then game.target = unit break end
@@ -141,7 +146,13 @@ local function newGame(options)
 			index = tonumber(index)
 			game.target.mark = (keep == "!" or game.target.mark ~= index) and index or nil
 		end
-		SkullMarkerButton.scripts.PostClick(SkullMarkerButton, "LeftButton")
+		button.scripts.PostClick(button, "LeftButton")
+	end
+	-- Click the minimap button with "alt", "ctrl" or no modifier held
+	function game.minimapClick(mouseButton, modifier)
+		if modifier then game[modifier] = true end
+		SkullMarkerMinimapButton.scripts.OnClick(SkullMarkerMinimapButton, mouseButton)
+		game.alt, game.ctrl = nil, nil
 	end
 
 	for _, file in ipairs(addonFiles()) do assert(loadfile(file))("SkullMarker", {}) end
@@ -244,6 +255,50 @@ newGame({ db = { name = "Timber Wolf", pingTarget = true }, units = { fresh1 } }
 game.group = true
 game.click()
 check(game.pinged == fresh1, "the option is kept for the next session")
+
+-- One button per marker
+local bear, boar = { name = "Bear" }, { name = "Boar" }
+newGame({ units = { wolf, bear, boar } })
+wolf.mark = nil
+game.target = wolf
+game.minimapClick("LeftButton")
+game.target = bear
+game.minimapClick("LeftButton", "alt")
+game.target = boar
+game.minimapClick("LeftButton", "ctrl")
+check(SkullMarkerButton.shown and SkullMarkerButtonAlt.shown and SkullMarkerButtonCtrl.shown, "three buttons at once")
+check(SkullMarkerButton.point[5] ~= SkullMarkerButtonAlt.point[5]
+	and SkullMarkerButtonAlt.point[5] ~= SkullMarkerButtonCtrl.point[5], "they don't overlap")
+game.click()
+game.click(SkullMarkerButtonAlt)
+game.click(SkullMarkerButtonCtrl)
+check(wolf.mark == 8 and bear.mark == 3 and boar.mark == 2, "each has its own mob and marker")
+check(pcall(SkullMarkerMinimapButton.scripts.OnEnter, SkullMarkerMinimapButton), "minimap tooltip")
+SkullMarkerButtonAlt.scripts.OnDragStart(SkullMarkerButtonAlt)
+SkullMarkerButtonAlt.point = { "LEFT", UIParent, "LEFT", 5, 6 }
+SkullMarkerButtonAlt.scripts.OnDragStop(SkullMarkerButtonAlt)
+newGame({ db = SkullMarkerDB, units = { wolf, bear, boar } })
+check(SkullMarkerButton.mobName == "Timber Wolf" and SkullMarkerButtonAlt.mobName == "Bear"
+	and SkullMarkerButtonCtrl.mobName == "Boar", "all names restored")
+check(SkullMarkerButtonAlt.point[4] == 5 and SkullMarkerButton.point[4] == 0, "positions are separate")
+game.settings.pingTarget:SetValue(true)
+check(SkullMarkerButtonAlt.attributes.macrotext:find("/ping") and SkullMarkerButtonCtrl.attributes.macrotext:find("/ping"),
+	"the ping option applies to all")
+game.setCombat(true)
+game.target = boar
+game.minimapClick("RightButton", "alt")
+game.minimapClick("LeftButton")
+game.setCombat(false)
+check(not SkullMarkerButtonAlt.shown and SkullMarkerButton.mobName == "Boar"
+	and SkullMarkerButtonCtrl.shown, "changes made in combat are kept per button")
+game.slash("diamond")
+check(SkullMarkerButtonAlt.mobName == "Boar", "command to set another marker")
+game.slash("clear diamond")
+check(not SkullMarkerButtonAlt.shown and SkullMarkerButton.shown, "command to clear only that one")
+game.slash("clear nonsense")
+check(SkullMarkerButton.shown and SkullMarkerButtonCtrl.shown, "an unknown marker clears nothing")
+game.slash("clear all")
+check(not SkullMarkerButton.shown and not SkullMarkerButtonCtrl.shown, "command to clear them all")
 
 -- Names the game keeps secret
 newGame({ units = { wolf } })

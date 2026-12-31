@@ -10,14 +10,18 @@ get a floating button that finds that mob again and puts a skull on it.
 2. **Left-click the floating button** to target the nearest unit with that exact name
    and mark it with a skull. Click again to cycle to the next one.
 
+**Up to three buttons at once.** Hold a key when you click the minimap button to use
+another marker: nothing for the skull, **Alt** for the diamond, **Ctrl** for the circle.
+Each button has its own mob and position.
+
 | | Floating button | Minimap button |
 |---|---|---|
-| Left-click | target + skull | create the button from your target |
+| Left-click | target + marker | create the button from your target |
 | Right-click | | clear the floating button |
 | Drag | right button: move it | left button: move it around the minimap |
 | Red X | clear it | |
 
-The name and the positions are saved between sessions.
+The names and the positions are saved between sessions.
 
 **Mobs at full life first.** The game hides mobs' health from addons, so the button
 goes by who is fighting: if some mobs with that name are in combat and others aren't, it
@@ -31,7 +35,7 @@ A new name, or clearing the button, is applied when combat ends.
 
 In Options > AddOns > Skull Marker, or with `/skm options`:
 
-- **Ping the target when in a group** (off by default): the floating button also pings the
+- **Ping the target when in a group** (off by default): the floating buttons also ping the
   mob for your party or raid.
 
 ## Commands
@@ -40,15 +44,18 @@ In Options > AddOns > Skull Marker, or with `/skm options`:
 
 | Command | |
 |---|---|
-| `/skm` | create the button from your current target |
-| `/skm clear` | clear the floating button |
-| `/skm reset` | put both buttons back in their place |
+| `/skm` | create the skull button from your current target |
+| `/skm diamond`, `/skm circle` | same for another marker |
+| `/skm clear` | clear the skull button |
+| `/skm clear diamond`, `/skm clear circle` | clear another one |
+| `/skm clear all` | clear them all |
+| `/skm reset` | put all the buttons back in their place |
 | `/skm minimap` | show or hide the minimap button |
 | `/skm options` | open the options panel |
 
-## Use another marker
+## Use other markers
 
-Change `MARK_INDEX` at the top of `SkullMarker.lua`: 8 is the skull, 7 the cross,
+Change the `mark` numbers in `MARKERS` at the top of `SkullMarker.lua`: 8 is the skull, 7 the cross,
 6 the square, 5 the moon, 4 the triangle, 3 the diamond, 2 the circle, 1 the star.
 
 ## Development
