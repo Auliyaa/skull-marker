@@ -27,6 +27,13 @@ are out of combat. Otherwise it targets the nearest one.
 **In combat**, the floating button works, but the game doesn't let addons change it.
 A new name, or clearing the button, is applied when combat ends.
 
+## Options
+
+In Options > AddOns > Skull Marker, or with `/skm options`:
+
+- **Ping the target when in a group** (off by default): the floating button also pings the
+  mob for your party or raid.
+
 ## Commands
 
 `/skm` or `/skullmarker`:
@@ -37,6 +44,7 @@ A new name, or clearing the button, is applied when combat ends.
 | `/skm clear` | clear the floating button |
 | `/skm reset` | put both buttons back in their place |
 | `/skm minimap` | show or hide the minimap button |
+| `/skm options` | open the options panel |
 
 ## Use another marker
 

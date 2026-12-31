@@ -18,6 +18,7 @@
     /skm clear      clear the floating button
     /skm reset      reset button positions
     /skm minimap    show / hide the minimap button
+    /skm options    open the options panel
 ]]
 
 local ADDON_NAME = ...
@@ -29,6 +30,7 @@ local MARK_TEXTURE = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_" .. MARK_
 local DEFAULTS = {
     minimapAngle  = 220,
     minimapHidden = false,
+    pingTarget    = false, -- also ping the target when in a group
     point         = nil,   -- { point, relativePoint, x, y } of the floating button
     name          = nil,   -- current mob name
 }
@@ -71,7 +73,13 @@ local function BuildMacro(name, freshUnit)
     if freshUnit then
         macro = macro .. "/target [@" .. freshUnit .. ",exists,nodead]\n"
     end
-    return macro .. "/tm [exists,nodead] !" .. MARK_INDEX
+    macro = macro .. "/tm [exists,nodead] !" .. MARK_INDEX
+    if db.pingTarget then
+        -- The macro checks for a group itself, so joining or leaving one in combat works.
+        -- Some localized clients have their own word for /ping.
+        macro = macro .. "\n" .. (SLASH_PING1 or "/ping") .. " [@target,group,exists,nodead]"
+    end
+    return macro
 end
 
 -- The game always hides other units' health from addons (UnitHealth returns a secret
@@ -321,6 +329,25 @@ function SkullMarker_OnAddonCompartmentClick(_, mouseButton)
 end
 
 ---------------------------------------------------------------------------
+-- Options panel: Game Menu > Options > AddOns > Skull Marker
+---------------------------------------------------------------------------
+
+local optionsCategory
+
+local function CreateOptions()
+    optionsCategory = Settings.RegisterVerticalLayoutCategory("Skull Marker")
+
+    local ping = Settings.RegisterAddOnSetting(optionsCategory, ADDON_NAME .. "_pingTarget", "pingTarget",
+        db, type(DEFAULTS.pingTarget), "Ping the target when in a group", DEFAULTS.pingTarget)
+    -- In combat, the macro is updated by PLAYER_REGEN_ENABLED instead
+    ping:SetValueChangedCallback(function() RestoreMacro(markButton) end)
+    Settings.CreateCheckbox(optionsCategory, ping,
+        "The floating button also pings the mob for your party or raid. Changes made in combat apply when it ends.")
+
+    Settings.RegisterAddOnCategory(optionsCategory)
+end
+
+---------------------------------------------------------------------------
 -- Slash commands
 ---------------------------------------------------------------------------
 
@@ -346,8 +373,14 @@ SlashCmdList["SKULLMARKER"] = function(msg)
         db.minimapHidden = not db.minimapHidden
         minimapButton:SetShown(not db.minimapHidden)
         Print("Minimap button " .. (db.minimapHidden and "hidden" or "shown") .. ".")
+    elseif msg == "options" then
+        if InCombatLockdown() then
+            Print("Can't open the options in combat.")
+            return
+        end
+        Settings.OpenToCategory(optionsCategory:GetID())
     else
-        Print("/skm (set from target), /skm clear, /skm reset, /skm minimap")
+        Print("/skm (set from target), /skm clear, /skm reset, /skm minimap, /skm options")
     end
 end
 
@@ -371,6 +404,7 @@ events:SetScript("OnEvent", function(self, event, arg1)
     elseif event == "PLAYER_LOGIN" then
         CreateMarkButton()
         CreateMinimapButton()
+        CreateOptions()
         if db.name then ApplyName(db.name) end
 
     elseif event == "PLAYER_REGEN_ENABLED" then
@@ -381,6 +415,8 @@ events:SetScript("OnEvent", function(self, event, arg1)
             local name = pendingName
             pendingName = nil
             ApplyName(name)
+        elseif markButton then
+            RestoreMacro(markButton) -- an option may have changed in combat
         end
     end
 end)

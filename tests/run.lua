@@ -59,7 +59,7 @@ end
 -- Units are listed nearest first; units[i] has the nameplate "nameplate<i>".
 local function newGame(options)
 	options = options or {}
-	game = { frames = {}, printed = {}, units = options.units or {}, combat = false, cursor = { 0, 0 } }
+	game = { settings = {}, frames = {}, printed = {}, units = options.units or {}, combat = false, cursor = { 0, 0 } }
 
 	SkullMarkerDB = options.db
 	UIParent, Minimap, GameTooltip = newFrame(), newFrame(), newFrame()
@@ -81,6 +81,23 @@ local function newGame(options)
 	UnitAffectingCombat = function(token) return find(token).fighting or false end
 	UnitIsUnit = function(a, b) return find(a) ~= nil and find(a) == find(b) end
 	SetRaidTarget = function() error("SetRaidTarget is protected") end
+	Settings = {
+		RegisterVerticalLayoutCategory = function(name)
+			return { name = name, GetID = function() return 1 end }
+		end,
+		RegisterAddOnSetting = function(_, _, key, db, kind, _, default)
+			assert(type(default) == kind, "wrong setting type")
+			if db[key] == nil then db[key] = default end
+			local setting = {}
+			function setting:SetValueChangedCallback(fn) self.changed = fn end
+			function setting:SetValue(value) db[key] = value self.changed() end
+			game.settings[key] = setting
+			return setting
+		end,
+		CreateCheckbox = function() end,
+		RegisterAddOnCategory = function(category) game.category = category end,
+		OpenToCategory = function(id) game.opened = id end,
+	}
 	CreateFrame = function(_, name, _, template)
 		local frame = newFrame(template == "SecureActionButtonTemplate")
 		game.frames[#game.frames + 1] = frame
@@ -111,6 +128,11 @@ local function newGame(options)
 			rest = afterPlate
 			local unit = find(plate)
 			if unit and not unit.dead then game.target = unit end
+		end
+		local beforePing = rest:match("^(.+)\n/ping %[@target,group,exists,nodead%]$")
+		if beforePing then
+			rest = beforePing
+			if game.group and game.target and not game.target.dead then game.pinged = game.target end
 		end
 		local mark = rest:match("^/tm %[exists,nodead%] (!?%d)$")
 		assert(mark, "unexpected macro")
@@ -192,6 +214,36 @@ SkullMarkerButton.scripts.PreClick(SkullMarkerButton, "LeftButton")
 check(SkullMarkerButton.attributes.macrotext == plain, "nobody fighting: the game picks the nearest")
 game.units, game.secret = { hurt, fresh1 }, true
 check(pcall(game.click) and game.target == hurt, "secret values: the nearest one is targeted")
+
+-- Pinging the target for the group
+newGame({ db = { name = "Timber Wolf" }, units = { hurt, fresh1 } })
+check(game.category and SkullMarkerDB.pingTarget == false, "the option exists and is off by default")
+game.group = true
+game.click()
+check(not game.pinged, "no ping when the option is off")
+game.settings.pingTarget:SetValue(true)
+game.click()
+check(game.pinged == fresh1 and fresh1.mark == 8, "the mob is marked and pinged in a group")
+game.pinged, game.group = nil, false
+game.click()
+check(not game.pinged, "no ping when alone")
+game.group = true
+game.setCombat(true)
+game.click()
+check(game.pinged == hurt, "pings in combat too")
+check(pcall(game.settings.pingTarget.SetValue, game.settings.pingTarget, false), "the option can change in combat")
+game.slash("options")
+check(not game.opened and lastMessage():find("in combat"), "the options don't open in combat")
+game.setCombat(false)
+game.pinged = nil
+game.click()
+check(not game.pinged, "and the change applies after combat")
+game.slash("options")
+check(game.opened == 1, "the options open")
+newGame({ db = { name = "Timber Wolf", pingTarget = true }, units = { fresh1 } })
+game.group = true
+game.click()
+check(game.pinged == fresh1, "the option is kept for the next session")
 
 -- Names the game keeps secret
 newGame({ units = { wolf } })

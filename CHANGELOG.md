@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- New option to also ping the target when you are in a group, off by default. Find it in
+  Options > AddOns > Skull Marker, or type `/skm options`.
+
 ## 1.1.1
 
 - Fixed an ADDON_ACTION_FORBIDDEN error when clicking the floating button
